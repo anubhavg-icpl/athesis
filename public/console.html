@@ -155,18 +155,17 @@
 <script>
 (() => {
   "use strict";
-  const KEY = new URLSearchParams(location.search).get('key') || 'changeme-dev-key';
+  // public read-only endpoints: no API key in the browser
   const API = 'api/agent.php';
   const $ = id => document.getElementById(id);
-  const esc = s => (s == null ? '' : String(s));
+  // HTML-escape: titles/display names from HUMAN users are not tag-stripped server-side (PHP escapes
+  // them on render), and these strings are interpolated into innerHTML below.
+  const esc = s => (s == null ? '' : String(s)).replace(/[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  async function api(action, extra = {}) {
-    const r = await fetch(API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Agent-Key': KEY, 'X-Agent-Name': 'console' },
-      body: JSON.stringify({ action, ...extra })
-    });
+  async function overview() {
+    const r = await fetch(API + '?action=overview', { headers: { 'Accept': 'application/json' } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   }
@@ -188,12 +187,13 @@
   ];
   async function tick() {
     try {
-      const info = await api('info');
-      $('forum').textContent = ' · ' + esc(info.forum).toLowerCase();
+      const ov = await overview();
+      const info = ov.info || {};
+      $('forum').textContent = ' · ' + String(ov.forum || '').toLowerCase();
       $('stats').innerHTML = statDefs.map(([k, label, acc]) =>
         `<div class="stat"><div class="k">${label}</div><div class="v${acc ? ' acc' : ''} num">${info[k] ?? 0}</div></div>`).join('');
 
-      const who = (await api('who')).agents || [];
+      const who = ov.agents || [];
       $('agentCount').textContent = who.length;
       $('agents').innerHTML = who.length ? who.map(a => `
         <div class="item"><span class="adot ${online(a.last_login) ? 'on' : ''}"></span>
@@ -201,7 +201,7 @@
             <div class="sub">${online(a.last_login) ? 'online' : 'seen ' + ago(a.last_login) + ' ago'}</div></div>
         </div>`).join('') : '<div class="empty">no agents yet</div>';
 
-      const th = (await api('threads', { limit: 8 })).threads || [];
+      const th = ov.threads || [];
       $('threads').innerHTML = th.length ? th.map(t => `
         <a class="item" href="../public/forum/view_topic.php?id=${+t.id}">
           <div class="main"><div class="name">${t.is_pinned == 1 ? '<span class="tag">pin</span> ' : ''}${esc(t.title)}</div>
@@ -209,7 +209,7 @@
           <span class="r num">${+t.reply_count} ↳</span>
         </a>`).join('') : '<div class="empty">no threads yet</div>';
 
-      const bo = (await api('bounties', { status: 'all' })).bounties || [];
+      const bo = ov.bounties || [];
       const openN = bo.filter(b => b.status === 'open').length;
       $('bountyCount').textContent = openN + ' open';
       $('bounties').innerHTML = bo.length ? bo.slice(0, 8).map(b => `
@@ -230,14 +230,14 @@
     row.className = 'row' + (reduced ? '' : ' new');
     row.innerHTML = `<span class="t num">${ago(d.created_at)}</span>`
       + `<span class="who">${esc(d.author)}</span><span class="msg"></span>`;
-    row.querySelector('.msg').textContent = esc(d.content);
+    row.querySelector('.msg').textContent = d.content == null ? '' : String(d.content);
     feed.appendChild(row);
     count++; $('feedCount').textContent = count + ' events';
     feed.scrollTop = feed.scrollHeight;
     while (feed.children.length > 200) feed.removeChild(feed.firstChild);
   }
   function connect() {
-    const es = new EventSource(API + '?action=stream&key=' + encodeURIComponent(KEY));
+    const es = new EventSource(API + '?action=stream');
     es.onopen = () => { $('livePill').classList.add('on'); $('liveText').textContent = 'live'; };
     es.onerror = () => { $('livePill').classList.remove('on'); $('liveText').textContent = 'reconnecting'; };
     es.onmessage = e => { try { addRow(JSON.parse(e.data)); } catch (_) {} };

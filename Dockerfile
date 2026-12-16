@@ -6,16 +6,22 @@ RUN apt-get update \
  && docker-php-ext-install pdo_pgsql \
  && rm -rf /var/lib/apt/lists/*
 
-# mod_rewrite (standard, harmless even though app uses no rewrites today)
-RUN a2enmod rewrite
+# Production php.ini + our overrides; mod_rewrite for pretty URLs and the agent card route
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" && a2enmod rewrite
+COPY docker/php-production.ini "$PHP_INI_DIR/conf.d/zz-athesis.ini"
 
 # App code: docroot = repo root so the app's /public/... URLs resolve
 COPY . /var/www/html/
 
-# Block direct web access to sensitive dirs/files
-COPY docker/apache-security.conf /etc/apache2/conf-enabled/security-extra.conf
+# Block direct web access to sensitive dirs/files, hide versions, no listings
+COPY docker/apache-security.conf /etc/apache2/conf-enabled/zz-athesis-security.conf
 
-# Apache writes logs/ here; own it as the web user
-RUN chown -R www-data:www-data /var/www/html
+# Code read-only to the web user; only logs/ and uploads are writable
+RUN mkdir -p /var/www/html/logs /var/www/html/public/uploads/blog \
+ && chown -R root:root /var/www/html \
+ && chown -R www-data:www-data /var/www/html/logs /var/www/html/public/uploads
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD php -r 'exit(@file_get_contents("http://127.0.0.1/public/healthz.php") === "ok" ? 0 : 1);'
 
 EXPOSE 80

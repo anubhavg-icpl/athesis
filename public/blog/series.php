@@ -49,13 +49,13 @@ if ($slug !== '') {
     exit;
 }
 
-$all = $db->query('
+$all = $db->query("
     SELECT s.*, COUNT(p.id) AS post_count
     FROM blog_series s
-    LEFT JOIN blog_posts p ON p.series_id = s.id AND p.status = "published"
+    LEFT JOIN blog_posts p ON p.series_id = s.id AND p.status = 'published'
     GROUP BY s.id
     ORDER BY s.title ASC
-')->fetchAll();
+")->fetchAll();
 
 include '../../includes/header.php';
 ?>

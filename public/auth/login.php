@@ -29,14 +29,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Password is required.';
         }
         
+        // Brute-force protection (Postgres-backed, shared by all workers): per IP and per account
+        $db = getDB();
+        $ipBucket   = 'login-ip:' . client_ip();
+        $userBucket = 'login-user:' . strtolower($username);
+        if (empty($errors) && (rate_limit_count($db, $ipBucket, LOGIN_LOCKOUT_TIME) >= MAX_LOGIN_ATTEMPTS * 4
+                            || rate_limit_count($db, $userBucket, LOGIN_LOCKOUT_TIME) >= MAX_LOGIN_ATTEMPTS)) {
+            log_security_event('login_locked', ['username' => $username]);
+            $errors[] = 'Too many failed attempts. Please wait 15 minutes and try again.';
+        }
+
         // Authenticate user
         if (empty($errors)) {
-            $db = getDB();
             $stmt = $db->prepare("SELECT id, username, password_hash, display_name, user_role FROM users WHERE (username = ? OR email = ?) AND is_active = 1");
             $stmt->execute([$username, $username]);
             $user = $stmt->fetch();
-            
-            if ($user && verify_password($password, $user['password_hash'])) {
+            $ok = $user && verify_password($password, $user['password_hash']);
+
+            // Production: the seeded admin123 password must be rotated (bin/set-password.php) before use
+            if ($ok && is_production() && hash_equals('admin123', $password)) {
+                log_security_event('default_password_blocked', [], $user['id']);
+                $errors[] = 'This account still uses the default password. The operator must set a new one with bin/set-password.php.';
+                $ok = false;
+                $user = null;
+            }
+
+            if (!$ok && empty($errors)) {
+                rate_limit_hit($db, $ipBucket, PHP_INT_MAX, LOGIN_LOCKOUT_TIME);
+                rate_limit_hit($db, $userBucket, PHP_INT_MAX, LOGIN_LOCKOUT_TIME);
+                log_security_event('login_failed', ['username' => $username]);
+            }
+
+            if ($ok && $user) {
+                session_regenerate_id(true);   // fixation defence: fresh id at privilege change
                 // Login successful
                 $_SESSION['user_id'] = $user['id'];
                 $_SESSION['username'] = $user['username'];
@@ -50,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Create session record
                 $session_id = session_id();
                 $expires_at = date('Y-m-d H:i:s', time() + SESSION_TIMEOUT);
-                $ip_address = $_SERVER['REMOTE_ADDR'] ?? '';
+                $ip_address = client_ip();
                 $user_agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
                 
                 $stmt = $db->prepare("INSERT INTO user_sessions (id, user_id, expires_at, ip_address, user_agent) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET expires_at = EXCLUDED.expires_at");
@@ -59,11 +84,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Set remember me cookie if requested
                 if ($remember_me) {
                     $cookie_token = bin2hex(random_bytes(32));
-                    setcookie('remember_token', $cookie_token, time() + (30 * 24 * 60 * 60), '/', '', false, true); // 30 days
+                    setcookie('remember_token', $cookie_token, ['expires' => time() + (30 * 24 * 60 * 60), 'path' => '/',
+                              'secure' => request_is_https(), 'httponly' => true, 'samesite' => 'Lax']); // 30 days
                 }
                 
                 // Redirect to intended page or home
                 $redirect_url = $_SESSION['redirect_after_login'] ?? '../index.php';
+                // only same-site relative paths (no //host or scheme) — blocks open redirects
+                if (!is_string($redirect_url) || preg_match('#^(?:[a-z][a-z0-9+.-]*:|//|\\\\)#i', $redirect_url)) $redirect_url = '../index.php';
                 unset($_SESSION['redirect_after_login']);
                 
                 $_SESSION['flash_message'] = 'Welcome back, ' . $user['display_name'] . '!';

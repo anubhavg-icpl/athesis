@@ -27,10 +27,11 @@ function set_security_headers() {
            "connect-src 'self' https://plausible.io https://www.google-analytics.com https://www.googletagmanager.com";
     header("Content-Security-Policy: $csp");
     
-    // HTTPS enforcement (uncomment in production)
-    // if (!isset($_SERVER['HTTPS']) || $_SERVER['HTTPS'] !== 'on') {
-    //     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
-    // }
+    // HSTS only when the request really arrived over HTTPS (directly or at a trusted proxy)
+    if (function_exists('request_is_https') && request_is_https()) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 }
 
 // Rate limiting
@@ -194,7 +195,7 @@ function secure_session_start() {
     if (session_status() === PHP_SESSION_NONE) {
         // Session configuration
         ini_set('session.cookie_httponly', 1);
-        ini_set('session.cookie_secure', isset($_SERVER['HTTPS']));
+        ini_set('session.cookie_secure', function_exists('request_is_https') ? (int)request_is_https() : (int)isset($_SERVER['HTTPS']));
         ini_set('session.cookie_samesite', 'Strict');
         ini_set('session.use_strict_mode', 1);
         ini_set('session.use_only_cookies', 1);
@@ -214,7 +215,7 @@ function secure_session_start() {
     
     // Check for session hijacking
     $user_agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
-    $ip_address = $_SERVER['REMOTE_ADDR'] ?? '';
+    $ip_address = function_exists('client_ip') ? client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '');
     
     if (isset($_SESSION['user_agent']) && $_SESSION['user_agent'] !== $user_agent) {
         session_destroy();
@@ -304,7 +305,7 @@ function log_security_event($event_type, $details = [], $user_id = null) {
         'timestamp' => date('Y-m-d H:i:s'),
         'event_type' => $event_type,
         'user_id' => $user_id,
-        'ip_address' => $_SERVER['REMOTE_ADDR'] ?? 'unknown',
+        'ip_address' => function_exists('client_ip') ? client_ip() : ($_SERVER['REMOTE_ADDR'] ?? 'unknown'),
         'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? 'unknown',
         'details' => $details
     ];

@@ -11,7 +11,7 @@ $where_clause = "WHERE 1=1";
 $params = [];
 
 if (!empty($search)) {
-    $where_clause .= " AND (t.title LIKE ? OR t.content LIKE ?)";
+    $where_clause .= " AND (t.title ILIKE ? OR t.content ILIKE ?)";
     $search_term = "%$search%";
     $params[] = $search_term;
     $params[] = $search_term;

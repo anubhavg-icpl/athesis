@@ -19,9 +19,18 @@ $pdo_options = [
 
 try {
     $dsn = 'pgsql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME;
+    // Managed Postgres (Neon, Supabase, RDS…) needs TLS: DB_SSLMODE=require (or verify-full)
+    $sslmode = getenv('DB_SSLMODE') ?: '';
+    if ($sslmode !== '' && preg_match('/^(disable|allow|prefer|require|verify-ca|verify-full)$/', $sslmode)) {
+        $dsn .= ';sslmode=' . $sslmode;
+    }
     $pdo = new PDO($dsn, DB_USER, DB_PASS, $pdo_options);
 } catch (PDOException $e) {
-    die('Database connection failed: ' . $e->getMessage());
+    // never echo driver errors (they carry host/user details) — log them instead
+    error_log('[athesis] database connection failed: ' . $e->getMessage());
+    http_response_code(503);
+    header('Retry-After: 10');
+    exit('Service temporarily unavailable. Please try again shortly.');
 }
 
 function getDB() {

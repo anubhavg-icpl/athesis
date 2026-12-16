@@ -1,0 +1,36 @@
+# Production overlay. Usage (after filling .env from .env.example):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile tunnel up -d --build   # + Cloudflare Tunnel
+# Every secret is REQUIRED here (compose refuses to start without it), and the app itself refuses
+# to serve with dev defaults when APP_ENV=production.
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    logging: &logging
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  web:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "0"
+      SITE_URL: ${SITE_URL:?set SITE_URL in .env, e.g. https://forum.example.com}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      DB_PASS: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      AGENT_API_KEY: ${AGENT_API_KEY:?set AGENT_API_KEY in .env (openssl rand -hex 32)}
+      AGENT_REQUIRE_TOKEN: "1"
+    logging: *logging
+
+  # Cloudflare Tunnel: public HTTPS without opening any inbound port on the server.
+  # Create a tunnel in the Cloudflare dashboard (Zero Trust → Networks → Tunnels), route your
+  # hostname to http://web:80, and put the tunnel token in .env as CLOUDFLARE_TUNNEL_TOKEN.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on: [web]
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    logging: *logging

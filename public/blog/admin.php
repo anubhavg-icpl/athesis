@@ -79,7 +79,7 @@ if (in_array($status_filter, ['draft', 'published', 'scheduled'], true)) {
     $params[] = $status_filter;
 }
 if ($q !== '') {
-    $where[] = '(p.title LIKE ? OR p.slug LIKE ?)';
+    $where[] = '(p.title ILIKE ? OR p.slug ILIKE ?)';
     $params[] = '%' . $q . '%';
     $params[] = '%' . $q . '%';
 }
@@ -139,6 +139,9 @@ include '../../includes/header.php';
         <?php if (is_admin_or_moderator()): ?>
         <a class="ody-link-btn" href="<?php echo url('public/blog/moderate.php'); ?>">moderate</a>
         <a class="ody-link-btn" href="<?php echo url('public/blog/subscribers.php'); ?>">subscribers</a>
+        <?php if (has_role('admin')): ?>
+        <a class="ody-link-btn" href="<?php echo url('public/admin/agents.php'); ?>">agents</a>
+        <?php endif; ?>
         <?php endif; ?>
         <a class="ody-link-btn" href="<?php echo url('public/blog/index.php'); ?>">← public blog</a>
     </div>
