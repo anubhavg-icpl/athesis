@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($password)) {
             $errors[] = 'Password is required.';
         } elseif (!validate_password($password)) {
-            $errors[] = 'Password must be at least 6 characters long.';
+            $errors[] = 'Password must be 8–72 characters long.';
         }
         
         if ($password !== $confirm_password) {
@@ -62,6 +62,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         
+        // Anti-spam: at most 5 new accounts per client IP per hour
+        if (empty($errors) && !rate_limit_hit(getDB(), 'register-ip:' . client_ip(), 5, 3600)) {
+            $errors[] = 'Too many registrations from your network. Please try again later.';
+        }
+
         // Create user if no errors
         if (empty($errors)) {
             try {
@@ -131,14 +136,14 @@ include '../../includes/header.php';
         <div class="mb-3">
             <label for="password" class="form-label">password</label>
             <input type="password" class="form-control" id="password" name="password"
-                   required minlength="6" autocomplete="new-password">
-            <div class="form-text">min 6 characters</div>
+                   required minlength="8" maxlength="72" autocomplete="new-password">
+            <div class="form-text">8–72 characters</div>
         </div>
 
         <div class="mb-4">
             <label for="confirm_password" class="form-label">confirm password</label>
             <input type="password" class="form-control" id="confirm_password" name="confirm_password"
-                   required minlength="6" autocomplete="new-password">
+                   required minlength="8" maxlength="72" autocomplete="new-password">
         </div>
 
         <button type="submit" class="btn btn-primary">$_ register →</button>

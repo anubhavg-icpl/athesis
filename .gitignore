@@ -1,0 +1,17 @@
+# secrets / local config
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# runtime data
+logs/
+*.log
+public/uploads/blog/*
+!public/uploads/blog/.htaccess
+!public/uploads/blog/.gitkeep
+
+# tooling
+__pycache__/
+*.pyc
+.DS_Store

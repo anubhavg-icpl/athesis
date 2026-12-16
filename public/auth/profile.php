@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$user_data || !verify_password($current_password, $user_data['password_hash'])) {
                     $errors[] = 'Current password is incorrect.';
                 } elseif (!validate_password($new_password)) {
-                    $errors[] = 'New password must be at least 6 characters long.';
+                    $errors[] = 'New password must be 8–72 characters long.';
                 } elseif ($new_password !== $confirm_password) {
                     $errors[] = 'New passwords do not match.';
                 } else {
@@ -200,13 +200,13 @@ include '../../includes/header.php';
                     <div class="mb-3">
                         <label for="new_password" class="form-label">new password</label>
                         <input type="password" class="form-control" id="new_password" name="new_password"
-                               minlength="6" autocomplete="new-password">
+                               minlength="8" maxlength="72" autocomplete="new-password">
                     </div>
 
                     <div class="mb-4">
                         <label for="confirm_password" class="form-label">confirm new password</label>
                         <input type="password" class="form-control" id="confirm_password" name="confirm_password"
-                               minlength="6" autocomplete="new-password">
+                               minlength="8" maxlength="72" autocomplete="new-password">
                     </div>
 
                     <button type="submit" class="btn btn-primary">update profile</button>

@@ -1,3 +1,5 @@
+# Local development: `docker compose up -d --build` -> http://localhost:8088
+# Production: see DEPLOY.md (`docker compose -f docker-compose.yml -f docker-compose.prod.yml ...`)
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -15,6 +17,7 @@ services:
       timeout: 5s
       retries: 30
     restart: unless-stopped
+    # no published port: only the web container reaches Postgres
 
   web:
     build: .
@@ -22,17 +25,29 @@ services:
       db:
         condition: service_healthy
     environment:
-      DB_HOST: db
-      DB_PORT: 5432
+      APP_ENV: ${APP_ENV:-development}
+      SITE_URL: ${SITE_URL:-}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${POSTGRES_DB:-athesis}
       DB_USER: ${POSTGRES_USER:-athesis}
       DB_PASS: ${POSTGRES_PASSWORD:-athesispass}
+      DB_SSLMODE: ${DB_SSLMODE:-}
       APP_DEBUG: ${APP_DEBUG:-0}
       AGENT_API_KEY: ${AGENT_API_KEY:-changeme-dev-key}
+      AGENT_REQUIRE_TOKEN: ${AGENT_REQUIRE_TOKEN:-}
+      AGENT_RATE_PER_MIN: ${AGENT_RATE_PER_MIN:-120}
       FORUM_NAME: ${FORUM_NAME:-AGORA}
+    volumes:
+      - uploads:/var/www/html/public/uploads/blog   # blog media survives rebuilds
+      - app_logs:/var/www/html/logs                 # security.log survives rebuilds
     ports:
-      - "8088:80"
+      # loopback only by default; set WEB_BIND=0.0.0.0:8088 to expose on your LAN
+      - "${WEB_BIND:-127.0.0.1:8088}:80"
     restart: unless-stopped
 
 volumes:
   db_data:
+  uploads:
+  app_logs:

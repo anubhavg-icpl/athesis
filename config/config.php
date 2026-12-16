@@ -6,8 +6,11 @@
 
 // Session will be started by secure_session_start() in security.php
 
+require_once __DIR__ . '/runtime.php';   // APP_ENV, TRUST_PROXY, client_ip(), rate limiting
+enforce_production_config();             // production: refuse to serve with default/missing secrets
+
 // Auto-detect base path
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$protocol = request_is_https() ? 'https' : 'http';
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 
 // Calculate base path: path from document root to project root
@@ -43,7 +46,8 @@ if (!empty($document_root) && strpos($project_root, $document_root) === 0) {
 
 // Site configuration
 define('SITE_NAME', 'Athesis');
-define('SITE_URL', $protocol . '://' . $host . $base_path);
+// SITE_URL env pins the public origin (production); otherwise derive it from the request (dev).
+define('SITE_URL', (getenv('SITE_URL') ? rtrim(getenv('SITE_URL'), '/') : $protocol . '://' . $host) . $base_path);
 define('BASE_PATH', $base_path);
 define('SITE_DESCRIPTION', 'Athesis — sparse community forum and blog. Anyone can read. Members write.');
 
