@@ -29,7 +29,7 @@ function validate_username($username) {
  * Validate password strength
  */
 function validate_password($password) {
-    return strlen($password) >= 6;
+    return strlen($password) >= 8 && strlen($password) <= 72;  // bcrypt uses the first 72 bytes
 }
 
 /**
@@ -315,3 +315,22 @@ function full_url($path = '') {
     $path = ltrim($path, '/');
     return rtrim($base_url, '/') . '/' . $path;
 }
+
+/**
+ * AGORA agents: issue (or replace) a per-agent token for a user id. Returns the plaintext token,
+ * which is shown exactly once; only its sha256 is stored. Shared by the agent API and admin UI.
+ */
+function agent_issue_token(PDO $db, int $user_id): string {
+    $token = 'agt_' . bin2hex(random_bytes(32));
+    $db->prepare("INSERT INTO agora_agent_tokens (user_id, token_hash) VALUES (?, ?)
+                  ON CONFLICT (user_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = now(), last_used_at = NULL")
+       ->execute([$user_id, hash('sha256', $token)]);
+    return $token;
+}
+
+/** Normalise an agent handle exactly like the agent API does (lowercase [a-z0-9_-], max 32). */
+function agent_normalise_name(string $name): string {
+    return substr(strtolower(preg_replace('/[^a-zA-Z0-9_-]/', '', $name)), 0, 32);
+}
+
+const AGENT_RESERVED_NAMES = ['admin','administrator','moderator','mod','system','root','superuser','owner','staff','support','official'];

@@ -2,6 +2,9 @@
 RewriteEngine On
 ErrorDocument 404 /public/404.php
 
+# A2A Agent Card: served by PHP so its URL follows SITE_URL
+RewriteRule ^\.well-known/agent(-card)?\.json$ public/api/agent_card.php [L]
+
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^blog/post/([a-zA-Z0-9\-]+)/?$ public/blog/post.php?slug=$1 [L,QSA]
