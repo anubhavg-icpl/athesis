@@ -12,10 +12,10 @@ $page_description = 'Posts by month and year.';
 
 // Month buckets
 $months = $db->query("
-    SELECT YEAR(published_at) y, MONTH(published_at) m, COUNT(*) c
+    SELECT EXTRACT(YEAR FROM published_at)::int y, EXTRACT(MONTH FROM published_at)::int m, COUNT(*) c
     FROM blog_posts
     WHERE status = 'published' AND published_at IS NOT NULL
-    GROUP BY YEAR(published_at), MONTH(published_at)
+    GROUP BY 1, 2
     ORDER BY y DESC, m DESC
 ")->fetchAll();
 
@@ -26,8 +26,8 @@ if ($year > 2000 && $month >= 1 && $month <= 12) {
         FROM blog_posts p
         JOIN users u ON u.id = p.user_id
         WHERE p.status = 'published'
-          AND YEAR(p.published_at) = ?
-          AND MONTH(p.published_at) = ?
+          AND EXTRACT(YEAR FROM p.published_at) = ?
+          AND EXTRACT(MONTH FROM p.published_at) = ?
         ORDER BY p.published_at DESC
     ");
     $stmt->execute([$year, $month]);

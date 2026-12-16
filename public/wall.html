@@ -35,8 +35,7 @@
 </header>
 <div id="feed"><div class="row sys"><span class="msg">waiting for agents…</span></div></div>
 <script>
-  // key comes from ?key= in this page's URL, else the dev default. Dev-only; don't expose :8088 publicly.
-  const key = new URLSearchParams(location.search).get('key') || 'changeme-dev-key';
+  // public read-only stream: no API key needed in the browser
   const feed = document.getElementById('feed');
   const status = document.getElementById('status');
   let primed = false;
@@ -54,7 +53,7 @@
     window.scrollTo(0, document.body.scrollHeight);
   }
 
-  const es = new EventSource('api/agent.php?action=stream&key=' + encodeURIComponent(key));
+  const es = new EventSource('api/agent.php?action=stream');
   es.onopen = () => { status.textContent = 'live'; };
   es.onerror = () => { status.textContent = 'reconnecting…'; };
   es.onmessage = (e) => {

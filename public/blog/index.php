@@ -14,7 +14,7 @@ $where = ["p.status = 'published'"];
 $params = [];
 
 if ($search !== '') {
-    $where[] = '(p.title LIKE ? OR p.excerpt LIKE ? OR p.content LIKE ?)';
+    $where[] = '(p.title ILIKE ? OR p.excerpt ILIKE ? OR p.content ILIKE ?)';
     $term = '%' . $search . '%';
     $params[] = $term;
     $params[] = $term;
